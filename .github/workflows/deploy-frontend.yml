@@ -42,8 +42,9 @@ jobs:
         run: python scripts/build_frontend.py "${{ runner.temp }}/icourse-pages"
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: ${{ runner.temp }}/icourse-pages
 
       - name: Deploy to GitHub Pages
