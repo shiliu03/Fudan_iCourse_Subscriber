@@ -309,7 +309,8 @@ async function _triggerExportWorkflow(
     headers: { ..._ghHeaders(token), "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  if (res.status === 204) return; // success — workflow_dispatch returns 204 No Content
+  // GitHub can return 200 with run details or 204 with no body.
+  if (res.ok) return;
   const body = await res.text();
   if (res.status === 403 || res.status === 404) {
     throw new Error(
@@ -319,10 +320,14 @@ async function _triggerExportWorkflow(
     );
   }
   if (res.status === 422) {
-    throw new Error(
-      "触发失败 (422)：通常是 inputs 不匹配 workflow 定义，或 export.yml " +
-      `不存在于指定分支 '${ref}'。服务端返回：${body}`
-    );
+    let message = body;
+    try { message = JSON.parse(body).message || body; } catch { /* plain text */ }
+    if (/^Actions has been disabled for this repository\.?$/i.test(message.trim())) {
+      const error = new Error("GitHub 已停用此仓库的 Actions。");
+      error.actionsHelpUrl = `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/actions`;
+      throw error;
+    }
+    throw new Error(`导出请求被拒绝 (422)：${message}`);
   }
   throw new Error(`GitHub API error ${res.status}: ${body}`);
 }

@@ -261,7 +261,7 @@ document.addEventListener("alpine:init", () => {
     setup: { token: "", stuid: "", uispsw: "" },
     setupError: "", setupTesting: false,
     settingsForm: {}, showSecrets: {},
-    exportDialogOpen: false, exportSelection: {}, exportingPdf: false,
+    exportDialogOpen: false, exportSelection: {}, exportingPdf: false, actionsHelpUrl: "",
     deleteDialogOpen: false, deleteSelection: {}, deletingCourses: false,
     repoOwner: "", repoName: "", dataBranch: "data",
     _history: [],
@@ -484,10 +484,14 @@ document.addEventListener("alpine:init", () => {
     getExportableLectures() {
       return (this.lectures || []).filter((lec) => lec.summary && lec.summary.trim());
     },
+    selectedExportLectures() {
+      return this.getExportableLectures().filter((lec) => this.exportSelection[lec.sub_id]);
+    },
     openExportDialog() {
       const list = this.getExportableLectures();
       if (!list.length) { this._toast("No summarized lectures to export", "error"); return; }
       this.exportSelection = {};
+      this.actionsHelpUrl = "";
       list.forEach((lec) => { this.exportSelection[lec.sub_id] = true; });
       this.exportDialogOpen = true;
     },
@@ -505,19 +509,21 @@ document.addEventListener("alpine:init", () => {
       return list.length > 0 && list.every((lec) => this.exportSelection[lec.sub_id]);
     },
     selectedExportCount() {
-      return this.getExportableLectures().filter((lec) => this.exportSelection[lec.sub_id]).length;
+      return this.selectedExportLectures().length;
+    },
+    printSelectedLectures() {
+      const selected = this.selectedExportLectures();
+      if (!selected.length) return;
+      try {
+        ICS.render.printCourse(this.currentCourse, selected);
+      } catch (e) {
+        this._toast("无法打开打印窗口，请尝试复制 Markdown。", "error");
+      }
     },
     async exportSelectedToPdf() {
-      // Triggers .github/workflows/export.yml via workflow_dispatch.  The
-      // workflow runs scripts/export_course.py (WeasyPrint) and emails the
-      // PDF to RECEIVER_EMAIL — same output and same code path as a manual
-      // run from the Actions UI.  We dropped the in-browser html2pdf.js
-      // approach because the screenshot-based pipeline produced blank PDFs
-      // unreliably; routing through Actions reuses the working tech stack.
+      // The email option runs export.yml. Local printing is independent.
       if (this.exportingPdf) return;
-      const selected = this.getExportableLectures().filter(
-        (lec) => this.exportSelection[lec.sub_id]
-      );
+      const selected = this.selectedExportLectures();
       if (!selected.length) {
         this._toast("Please select at least one lecture", "error");
         return;
@@ -528,6 +534,7 @@ document.addEventListener("alpine:init", () => {
         return;
       }
       this.exportingPdf = true;
+      this.actionsHelpUrl = "";
       try {
         const subIds = selected.map((lec) => String(lec.sub_id)).join(",");
         await ICS.github.triggerExportWorkflow(
@@ -540,18 +547,15 @@ document.addEventListener("alpine:init", () => {
           "success"
         );
       } catch (e) {
-        this._toast(e?.message || "Export failed", "error");
+        if (e?.actionsHelpUrl) this.actionsHelpUrl = e.actionsHelpUrl;
+        else this._toast(e?.message || "Export failed", "error");
       } finally {
         this.exportingPdf = false;
       }
     },
 
     async exportSelectedToClipboard() {
-      // Client-side markdown export: concatenate transcript + summary
-      // for selected lectures and copy to clipboard.  No server needed.
-      var selected = this.getExportableLectures().filter(
-        function (lec) { return this.exportSelection[lec.sub_id]; }, this
-      );
+      const selected = this.selectedExportLectures();
       if (!selected.length) {
         this._toast("请至少选择一节课程", "error");
         return;

@@ -49,6 +49,20 @@
 .prose blockquote { border-left: 4px solid #3498db; padding: 6px 14px; margin: 0.8em 0; background: #f8f9fa; color: #555; }
 .prose hr { border: none; border-top: 1px solid #e0e0e0; margin: 1.5em 0; }
 
+/* Keep ordinary Ctrl+P unchanged outside the course export dialog. */
+.course-print { display: none; }
+@media print {
+  body.printing-course { background: white; min-height: 0; }
+  body.printing-course > :not(.course-print) { display: none !important; }
+  .course-print { display: block; font-size: 11pt; line-height: 1.6; overflow-wrap: anywhere; }
+  .course-print > h1 { margin-top: 0; }
+  .course-print section + section { break-before: page; }
+  .course-print section > h2 { margin-top: 1em; border-bottom: 1pt solid #94a3b8; padding-bottom: .4em; }
+  .course-print :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; }
+  .course-print tr { break-inside: avoid; }
+  .course-print pre { white-space: pre-wrap; overflow: visible; }
+}
+
 /* Lecture state badges */
 .badge-ready      { background: #e8f5e9; color: #2e7d32; }
 .badge-processing { background: #fff3e0; color: #e65100; }

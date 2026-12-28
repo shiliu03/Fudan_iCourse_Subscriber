@@ -52,12 +52,66 @@ function _restoreFormulas(html, formulas) {
   return html;
 }
 
-function _renderMarkdown(mdText, parser = marked) {
+function _renderMarkdown(mdText, parser = marked, sanitizeOptions) {
   if (!mdText) return "";
   var stashed = _stashFormulas(mdText);
   var rawHtml = parser.parse(stashed.text, { breaks: true });
   var restored = _restoreFormulas(rawHtml, stashed.formulas);
-  return DOMPurify.sanitize(restored);
+  return DOMPurify.sanitize(restored, sanitizeOptions);
+}
+
+function _clearCoursePrint() {
+  document.body.classList.remove("printing-course");
+  document.querySelector("body > article.course-print")?.remove();
+}
+
+// Print text directly so the browser can paginate long notes and keep text searchable.
+function _printCourse(course, lectures) {
+  // A cancelled or blocked dialog may not have fired afterprint.
+  _clearCoursePrint();
+  const article = document.createElement("article");
+  article.className = "course-print prose";
+  article.setAttribute("x-ignore", "");
+  const title = document.createElement("h1");
+  title.textContent = course.title || "课程摘要";
+  article.append(title);
+  if (course.teacher) {
+    const teacher = document.createElement("p");
+    teacher.textContent = course.teacher;
+    article.append(teacher);
+  }
+  for (const lec of lectures) {
+    const section = document.createElement("section");
+    const heading = document.createElement("h2");
+    const date = lec.date && !lec.sub_title?.includes(lec.date) ? " · " + lec.date : "";
+    heading.textContent = (lec.sub_title || "课次摘要") + date;
+    const notes = document.createElement("div");
+    // Preserve Markdown formatting without loading external media or applying embedded styles.
+    notes.innerHTML = _renderMarkdown(lec.summary, marked, {
+      ALLOWED_TAGS: [
+        "h1", "h2", "h3", "h4", "h5", "h6", "p", "br", "hr", "strong", "b", "em", "i",
+        "del", "sup", "sub", "ul", "ol", "li", "pre", "code", "blockquote", "a",
+        "table", "thead", "tbody", "tr", "th", "td",
+      ],
+      ALLOWED_ATTR: ["href", "colspan", "rowspan", "start"],
+    });
+    _activateKaTeX(notes);
+    section.append(heading, notes);
+    article.append(section);
+  }
+
+  // Some browsers return from print() before the dialog closes.
+  document.body.append(article);
+  document.body.classList.add("printing-course");
+  window.addEventListener("afterprint", _clearCoursePrint, { once: true });
+  try {
+    if (getComputedStyle(article).display !== "none") throw new Error("Print stylesheet missing");
+    window.print();
+  } catch (error) {
+    window.removeEventListener("afterprint", _clearCoursePrint);
+    _clearCoursePrint();
+    throw error;
+  }
 }
 
 const _citationSyntax = {
@@ -150,6 +204,7 @@ function _plainSnippet(mdText, maxLen) {
 
 window.ICS.render = {
   renderMarkdown: _renderMarkdown,
+  printCourse: _printCourse,
   renderAnswer: _renderAnswer,
   indexCitations: _indexCitations,
   activateKaTeX: _activateKaTeX,

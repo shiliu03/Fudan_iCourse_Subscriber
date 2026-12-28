@@ -99,7 +99,9 @@
 功能介绍：
 - **浏览器端解密**：输入你的凭据，浏览器用 WebCrypto 解密 sql.js 读取 shard 数据库，凭据不离开本地
 - **按课程/课次浏览**：查看每节课的转录和摘要内容
-- **导出 PDF**：通过 GitHub Actions 触发导出工作流，生成格式化课程笔记 PDF 并邮件发送
+- **导出 PDF**：勾选课次后，点「本地存为 PDF」，在打印窗口选择「另存为 PDF」。也可以点「触发后台导出」，通过 GitHub Actions 把 PDF 发到设置好的邮箱。
+
+如果 GitHub 返回 `Actions has been disabled for this repository`，请登录并打开自己仓库的 **Actions** 页。若顶部提示此 fork 的工作流已停用，按提示启用后再试。已加载的课程仍可在浏览器中存为 PDF 或复制 Markdown。
 
 > 前端页面需要你手动在 GitHub Pages 设置中开启（Settings → Pages → Source → GitHub Actions），然后触发一次 Deploy Frontend workflow 即可部署。
 
